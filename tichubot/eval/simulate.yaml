@@ -1,0 +1,67 @@
+# Configuration for tichubot.eval.simulate. Replaces the old CLI flags —
+# there is no command-line override any more; edit the values here directly.
+
+a: ppo_r4_2800                    # first side: a built-in actor, a registry name, a run, a path,
+                         #   or mcts:<run> for that run with a search on top
+b: rule                         # second side
+
+# per-side overrides for the exchange / tichu call / grand-tichu call.
+# null means: follow that side's play policy (see aux_specs)
+schupf_a: null
+schupf_b: null
+tichu_a: null
+tichu_b: null
+grand_a: null
+grand_b: null
+
+call_threshold: 0.5       # probability a caller head has to clear to announce
+games: 200                  # deals; each is played twice, once from either side
+seed: 69
+device: cpu                # cpu | xpu | cuda | cuda:1 | auto
+probe_rows: 0               # penultimate activations pooled per side for the srank; 0 skips it
+parallel: 512                # rounds kept in flight at once (PARALLEL_ROUNDS)
+list: false                  # print the available actors and exit
+
+# Only read when a side is named mcts:<run>. These are seconds-per-move knobs:
+# the work is keep x simulations playouts of a whole round, per decision.
+mcts:
+  unseen_below: 56           # search only once fewer than this many cards are
+                             #   unseen; the policy plays every turn before that.
+                             #   56 searches every turn, 0 never. The report says
+                             #   what share of turns it came out as (active_frac)
+  top_prob_below: 0.40        # and only when the play head is unsure: search a
+                             #   turn only if its softmax puts less than this on
+                             #   its favourite move. 1.0 searches every turn the
+                             #   pool is small enough (confident_frac reports the
+                             #   share this gate held back)
+  samples: 512               # hypothesised deals drawn before any are weighed
+  keep: 256                   # how many survive into the search: one tree each
+  simulations: 8           # per hypothesis; much below ~10x the candidate count
+                             #   the search just reproduces the policy (see
+                             #   changed_frac in the report)
+  sims_per_wave: 2          # how many share one driver wave (near-free width)
+  expansions_per_sim: 0      # new nodes a simulation may add before it drops
+                             #   out of the tree and plays the rest of the round
+                             #   under the bare policy. 0 is no limit, i.e. it
+                             #   descends by PUCT to the end; 1 is the old shape,
+                             #   where a wave could reach no deeper than one level
+  truncate_min_steps: 8      # plies a simulation must descend before the
+                             #   perfect-information critic may cut it short and
+                             #   be backed up in place of a played-out score.
+                             #   0 is off; 1 or more turns it on (0 is the root,
+                             #   which is never cut). truncated_frac in the
+                             #   report says what share it actually cut
+  truncate_min_deviation: 0.0  # and how far the critic's value at the leaf must
+                             #   have moved from its value at that hypothesis'
+                             #   own root before the cut is taken, on the
+                             #   score/800 scale -- 0.05 is forty points. A leaf
+                             #   the critic scores like the root has said
+                             #   nothing, so the search plays on. 0.0 makes the
+                             #   cut a flat depth limit
+  critic_run: ""             # which run the critic comes from; "" is the run
+                             #   the heads came from, saved beside them
+  c_puct: 1.5
+  greedy_playout: false
+  virtual_loss: 1.0
+  seed: 0
+  progress: 10               # print a line to stderr every N searches; 0 is silent

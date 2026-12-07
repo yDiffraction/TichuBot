@@ -1,0 +1,82 @@
+# Configuration for tichubot.rl.ppo.ppo. Replaces the old CLI flags — there
+# is no command-line override any more; edit the values here directly.
+
+device: auto            # auto picks an accelerator if the box has one, else cpu
+model: v2_big                # architecture/dtype bundle every network in the run is.
+                             # v1_big_tpu is the same nets with the five small ones
+                             # in bf16 and the play head left in fp32 - see
+                             # rl/models/action_scoring.py for why it has to be.
+                             # v2_big_bf16 is the whole run in bf16: same widths,
+                             # a play head that survives one, and not a v1
+                             # checkpoint - it starts cold.  Raise lr_policy with
+                             # it; a bf16 weight does not move by 1e-5
+format: v1               # what a recorded decision is encoded into; see env/formats.py
+amp: bf16                      # '' | bf16.  The other way to compute in a half dtype:
+                             # the weights stay fp32 and the arithmetic goes half,
+                             # so the activations halve and the optimiser keeps its
+                             # step.  A half *bundle* moves the weights instead and
+                             # then a 1e-5 update to a 0.05 weight rounds to nothing
+                             # - raise lr_policy if you run one.  Pick one, not both
+
+# warm starts: a registry name, a path, or '' for cold
+policy: ""
+tichu: ""
+grand: ""
+schupf: ""
+critic: ""               # cold by default; see critic_warmup
+critic2: ""               # the critic the policy is actually fitted against
+use_critic2: false         # false: the heads read the perfect critic directly
+resume: ppo_r7_000                # 'auto' (or a stem) continues a run instead of warm starting
+
+# rollouts
+iters: 1000
+rounds_per_iter: 16384     # rounds collected per update
+replays: 1                 # play each deal N times per iteration
+parallel: 2048             # rounds advanced in lockstep / the tensor-env batch size.
+                            # PER RANK, while rounds_per_iter is the total across
+                            # them: 8 TPU cores want an eighth of a single card's
+env: tensor                 # python | tensor
+workers: -1                 # -1: one per core bar two. 0: collect in-process
+opponent: ""                # freeze seats 1 and 3: 'rule' or a saved stem
+opponent_pool: "snapshot:1.0"  # 'name:weight' pairs, e.g. 'snapshot:0.5,start:0.25,checkpoints/ppo_20:0.25' snapshot:0.5,checkpoints/ppo_r4_2800:0.25,checkpoints/bc:0.25
+snapshot_every: 10          # freeze a learner copy into seats 1 and 3 every N iterations
+graphs: false                # env tensor only: pad every data-dependent size to a
+                             # bucket ladder, and replay the padded tick as device
+                             # graphs where the runtime captures. Forced on for xla,
+                             # which captures nothing and wants the padding alone
+deal: device                 # cpu | device — which shuffle fills the hands
+seed: null                   # null: a fresh random seed each run
+
+# ppo
+gamma: 1.0                   # discount factor for returns
+lam: 0.95                    # GAE lambda parameter
+clip: 0.2
+entropy_floor: true           # true: the controller below retunes ent_coef live.
+                              # false: ent_coef is used as written and never moves
+ent_coef: 0.01                # the entropy bonus: one number for every head, or a
+                              # per-head mapping, e.g.
+                              # {play: 0.01, tichu: 0.003, grand: 0.003, schupf: 0.01}
+entropy_target: 1.0           # floor only: fraction of the first iteration's entropy
+ent_lr: 0.1                   # floor only: how fast it moves a coefficient
+epochs: 4                     # passes over each rollout
+critic_epochs: 2               # passes each critic gets, kept under epochs
+critic2_blend: 0.1             # weight of the real terminal return in critic2's target
+minibatch: 4096
+critic_warmup: 0               # iterations that train only the critics
+critic_only: false             # only train the critics until the first checkpoint
+lr_policy: 1.0e-4
+lr_head: 1.0e-4                # the three auxiliary heads
+lr_critic: 3.0e-4
+lr_critic2: 3.0e-4
+
+# output
+eval_every: 200                # iterations between a self-play evaluation and a checkpoint
+eval_games: 5000                # deals per evaluation
+prefix: ppo                     # checkpoint filename stem
+probe: "off"                    # off | basic | deep
+debug: true                    # true: run rl/ppo/tpu_debug.py instead of training;
+                                # results in checkpoints/tpu_debug/
+colab: false                    # true (or env TICHU_COLAB=1): one Colab v5e-1 chip
+                                # stands in for one rank of the Kaggle v5e-8 run -
+                                # rounds_per_iter is cut to an eighth and XLA compiles
+                                # are cached on disk (TICHU_XLA_CACHE) across runs

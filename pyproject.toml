@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tichubot"
+version = "0.1.0"
+description = "Tichu environments (CPU, batched torch, JAX) and agents trained by behavioural cloning and PPO self-play"
+readme = "README.md"
+license = "BSD-2-Clause"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.6",
+    "numpy",
+    "pyarrow",
+    "psutil",
+    "tqdm",
+    "pyyaml",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+# torch_xla is built against a particular torch and libtpu, so it stays out of
+# the base dependencies; tichubot.tpu answers False when it is missing.
+tpu = ["torch_xla"]
+# The JAX implementation (tichubot_jax/); needs no torch at runtime.
+jax = ["jax", "optax", "numpy", "pyyaml"]
+tpu-jax = ["jax[tpu]", "optax", "numpy", "pyyaml"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["tichubot*", "tichubot_jax*"]
+
+[tool.setuptools.package-data]
+tichubot = ["eval/*.yaml", "rl/ppo/*.yaml"]
+tichubot_jax = ["*.yaml", "*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "jax: tests of the JAX implementation (tests_jax/)",
+    "slow: takes minutes; skipped in CI",
+]
+
+[tool.mypy]
+python_version = "3.10"
+strict = false

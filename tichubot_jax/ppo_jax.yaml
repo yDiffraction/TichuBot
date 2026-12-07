@@ -1,0 +1,33 @@
+# tichubot_jax.ppo.train: the last Kaggle run's recipe (docs/jax_design.md section 0).
+model: v2_big
+amp: bf16                     # fp32 weights and AdamW, bf16 arithmetic
+start: checkpoints/ppo_r7_000 # distill-pretrained; AdamW starts fresh
+resume: ""                    # "auto": the newest checkpoint of `prefix` in out_dir
+
+iters: 1000
+devices: 0                    # 0: all (8 on a v5e-8)
+parallel: 2048                # rounds per device
+rounds_per_iter: 16384        # = devices x parallel, checked
+snapshot_every: 10            # frozen learner copy in seats 1/3
+seed: null
+
+gamma: 1.0
+lam: 0.95
+clip: 0.2
+entropy_floor: true
+ent_coef: 0.01
+entropy_target: 1.0
+ent_lr: 0.1
+epochs: 4
+critic_epochs: 2
+minibatch: 4096               # per device
+cand_cap: 49152               # play minibatch candidate rows
+lr_policy: 1.0e-4
+lr_head: 1.0e-4
+lr_critic: 3.0e-4
+
+eval_every: 200               # greedy duel vs the start params, then save
+eval_games: 5000
+prefix: ppo_jax
+out_dir: checkpoints/jax
+export_pt: true
